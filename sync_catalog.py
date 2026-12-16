@@ -96,6 +96,7 @@ def gh_read(repo,path):
     return base64.b64decode(r["content"]).decode("utf-8"),r["sha"]
 
 def github_sync(raw,m,apply):
+    receipts=[]
     for repo,path,mode in ((ORG+"/website","index.html","html"),(ORG+"/website","releases.json","json"),(ORG+"/.github","profile/README.md","github")):
         old,sha=gh_read(repo,path)
         new=raw if mode=="json" else render(m,old,mode)
@@ -104,12 +105,15 @@ def github_sync(raw,m,apply):
             gh("repos/"+repo+"/contents/"+path,"--method","PUT","--input","-",payload={"message":"Sync canonical TAVANA release catalog","branch":"main","sha":sha,"content":base64.b64encode(new.encode("utf-8")).decode("ascii")})
             require(gh_read(repo,path)[0]==new,"GitHub readback mismatch")
             state="verified"
-        print(json.dumps({"target":repo+"/"+path,"status":state},ensure_ascii=True))
+        receipt={"target":repo+"/"+path,"status":state}
+        receipts.append(receipt);print(json.dumps(receipt,ensure_ascii=True))
+    return receipts
 
 def hf_sync(raw,m,apply):
     from huggingface_hub import HfApi, hf_hub_download, CommitOperationAdd
     from pathlib import Path
     api=HfApi()
+    receipts=[]
     for repo in (ORG+"/README",ORG+"/website"):
         rev=api.space_info(repo).sha
         changes={}
@@ -125,7 +129,9 @@ def hf_sync(raw,m,apply):
             for p,v in changes.items():
                 require(Path(hf_hub_download(repo,p,repo_type="space",revision=c.oid)).read_bytes().decode("utf-8")==v,"HF readback mismatch")
             state="verified"
-        print(json.dumps({"target":repo,"status":state,"changed":list(changes)},ensure_ascii=True))
+        receipt={"target":repo,"status":state,"changed":list(changes)}
+        receipts.append(receipt);print(json.dumps(receipt,ensure_ascii=True))
+    return receipts
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)

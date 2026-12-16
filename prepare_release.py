@@ -29,7 +29,7 @@ def check(cond, msg):
 def string(x):
     return isinstance(x, str) and bool(x.strip()) and "REPLACE" not in x
 
-def prepare(src, out):
+def prepare(src, out, *, canonical_lf=False):
     src, out = Path(src).resolve(), Path(out).resolve()
     check(src.is_dir() and not out.exists() and src not in out.parents and out not in src.parents, "isolated input and new output required")
     mp = src / "manifest.json"
@@ -85,15 +85,16 @@ def prepare(src, out):
             dest.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(f,dest)
             check(sha(dest)==next(a["sha256"] for a in items if a["path"]==p), "artifact changed during build")
-        (temp/"manifest.json").write_text(json.dumps(m,ensure_ascii=False,sort_keys=True,indent=2)+"\n",encoding="utf-8")
+        (temp/"manifest.json").write_text(json.dumps(m,ensure_ascii=False,sort_keys=True,indent=2)+"\n",encoding="utf-8",newline="\n" if canonical_lf else None)
         # JSON string scalars are valid YAML 1.2; author names can be organization names.
         j=lambda x:json.dumps(x,ensure_ascii=False)
-        cff=["cff-version: 1.2.0","message: "+j("Please cite this research artifact."),"title: "+j(m["title_en"]),"type: dataset","version: "+j(m["version"]),"date-released: "+j(m["date"]),"url: "+j(m["url"]),"authors:"]
+        check(m.get("citation_type","dataset") in {"dataset","software"},"invalid citation type")
+        cff=["cff-version: 1.2.0","message: "+j("Please cite this research artifact."),"title: "+j(m["title_en"]),"type: "+m.get("citation_type","dataset"),"version: "+j(m["version"]),"date-released: "+j(m["date"]),"url: "+j(m["url"]),"authors:"]
         for a in authors:
             cff.append("  - name: "+j(a["name"]))
-        (temp/"CITATION.cff").write_text("\n".join(cff)+"\n",encoding="utf-8")
+        (temp/"CITATION.cff").write_text("\n".join(cff)+"\n",encoding="utf-8",newline="\n" if canonical_lf else None)
         hashes=[sha(f)+"  "+f.relative_to(temp).as_posix() for f in sorted(temp.rglob("*")) if f.is_file()]
-        (temp/"SHA256SUMS").write_text("\n".join(hashes)+"\n",encoding="utf-8")
+        (temp/"SHA256SUMS").write_text("\n".join(hashes)+"\n",encoding="utf-8",newline="\n" if canonical_lf else None)
         check(not out.exists(), "output appeared during build")
         temp.rename(out)
         return {"status":"STAGED_NOT_PUBLISHED","id":m["id"],"version":m["version"],"files":len(hashes)+1,"manifest_sha256":sha(out/"manifest.json")}

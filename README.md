@@ -21,3 +21,9 @@ Optional HF mode: install the official SDK (`pip install huggingface_hub`), conf
 No additional reuse license is declared for this repository yet. / مجوز بازاستفاده هنوز تعیین نشده است.
 
 Official references: [GitHub CLI](https://cli.github.com/manual/gh_api), [HF SDK](https://huggingface.co/docs/huggingface_hub/en/package_reference/hf_api).
+
+## Publication queue v0.2 / صف انتشار نسخه ۰٫۲
+
+See [bilingual publication workflow](PUBLICATION-WORKFLOW.md). The owner-approved publication path and queue worker extend the existing staging and catalog utilities. No new public release is implied by installing these tools.
+
+راهنمای دوزبانه گردش انتشار و موتور صف خصوصی در سند پیوندشده قرار دارد. نصب ابزارها به معنای انتشار محصول پژوهشی جدید نیست.

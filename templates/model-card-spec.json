@@ -1,0 +1,18 @@
+{
+  "repo_type": "model",
+  "repo_id": "TAVANA-Lab/REPLACE",
+  "license_status": "REPLACE",
+  "base_model": "REPLACE",
+  "base_revision": "REPLACE",
+  "pipeline_tag": "text-generation",
+  "intended_use_en": "REPLACE",
+  "intended_use_fa": "REPLACE",
+  "methods_en": "REPLACE",
+  "methods_fa": "REPLACE",
+  "provenance_en": "REPLACE",
+  "provenance_fa": "REPLACE",
+  "evaluation_en": "REPLACE",
+  "evaluation_fa": "REPLACE",
+  "limitations_en": "REPLACE",
+  "limitations_fa": "REPLACE"
+}

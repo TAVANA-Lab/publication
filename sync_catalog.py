@@ -77,7 +77,7 @@ def render(m, source, mode):
     elif mode=="hf-card":
         source,n=re.subn(r'## Research releases\n[\s\S]*?(?=\n---)',lambda _:managed+"\n",source,count=1)
         require(n==1,"legacy HF card listing not found")
-        source,n=re.subn(r'<h2>انتشارهای پژوهشی</h2>[\s\S]*?(?=</div>)','',source,count=1)
+        source,n=re.subn(r'<h2>انتشارهای پژوهشی</h2>\n<p><a href=[\s\S]*?(?=</div>)','',source,count=1)
         require(n==1,"legacy Persian HF listing not found")
         source=re.sub(r'\n\[TR-001 v0\.1 — GitHub mirror[^\n]*\n?','\n',source)
     else:

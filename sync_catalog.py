@@ -30,8 +30,8 @@ def validate(raw):
             require(isinstance(r[k],str) and r[k].strip(), "missing "+k)
         require(bool(re.search(r"[\u0600-\u06ff]",r["title_fa"]+r["summary_fa"])), "Persian metadata missing")
         require(bool(re.fullmatch(r"[0-9a-f]{40,64}",r["revision"])), "invalid HF revision")
-        for k in ("url","report_en","report_fa","github"):
-            if k == "github" and not r.get(k): continue
+        for k in ("url","report_en","report_fa","github","github_release"):
+            if k in ("github","github_release") and not r.get(k): continue
             u = urlparse(r[k])
             require(u.scheme=="https" and u.netloc in ("github.com","huggingface.co") and not u.query and not u.fragment, "invalid public URL")
             require(u.path.startswith(("/datasets/"+ORG+"/","/"+ORG+"/")), "unexpected publication namespace")
@@ -48,6 +48,7 @@ def block(m, mode):
         title=e(r["id"])+" — "+title+" v"+e(r["version"])
         links=[a(r["url"],"مجموعه‌داده / محصول" if fa else "Research artifact"),a(r["report_fa"],"گزارش فارسی"),a(r["report_en"],"English report")]
         if r.get("github"): links.append(a(r["github"],"GitHub"))
+        if r.get("github_release"): links.append(a(r["github_release"],"بسته انتشار" if fa else "Release bundle"))
         statuses={"pilot":("Exploratory","مقدماتی"),"technical-report":("Technical report","گزارش فنی"),"validated":("Validated","اعتبارسنجی‌شده")}
         label=statuses[r["status"]][int(fa)]+" · "+r["evidence"]
         license_label="مجوز بازاستفاده: " if fa else "Reuse license: "

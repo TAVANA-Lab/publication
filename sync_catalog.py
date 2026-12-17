@@ -27,6 +27,7 @@ def validate(raw):
         seen.add(key)
         require(r["status"] in ("pilot","technical-report","validated") and r["evidence"] in ("E0","E1","E2","E3"), "invalid status")
         require(r["status"] != "validated" or r["evidence"] == "E3", "validated status requires E3")
+        if r.get("scientific_contract")=="tavana-retrospective/v1":require(r["status"]=="technical-report" and r["evidence"] in ("E1","E2"),"retrospective report cannot be validated/E3")
         for k in ("title_en","title_fa","summary_en","summary_fa","license_status"):
             require(isinstance(r[k],str) and r[k].strip(), "missing "+k)
         require(bool(re.search(r"[\u0600-\u06ff]",r["title_fa"]+r["summary_fa"])), "Persian metadata missing")
@@ -54,6 +55,8 @@ def block(m, mode):
         label=statuses[r["status"]][int(fa)]+" · "+r["evidence"]
         science=("Scientific reporting structure checked; independent reproduction not established." if r.get("scientific_contract")=="tavana-reproducibility/v1" else "Legacy technical note; experimental reproducibility not established.")
         if fa:science=("ساختار گزارش علمی بررسی شده؛ بازتولید مستقل احراز نشده است." if r.get("scientific_contract")=="tavana-reproducibility/v1" else "یادداشت فنی پیشین؛ بازتولیدپذیری آزمایش احراز نشده است.")
+        if r.get("scientific_contract")=="tavana-retrospective/v1":
+            science="Retrospective evidence report; independent reproduction not established." if not fa else "\u06af\u0632\u0627\u0631\u0634 \u06af\u0630\u0634\u062a\u0647\u200c\u0646\u06af\u0631 \u0634\u0648\u0627\u0647\u062f\u061b \u0628\u0627\u0632\u062a\u0648\u0644\u06cc\u062f \u0645\u0633\u062a\u0642\u0644 \u0627\u062d\u0631\u0627\u0632 \u0646\u0634\u062f\u0647 \u0627\u0633\u062a."
         license_label="مجوز بازاستفاده: " if fa else "Reuse license: "
         license_value=("اعطا نشده" if fa else "not granted") if r["license_status"]=="not-granted" else r["license_status"]
         return '<h3>'+title+'</h3>\n<p>'+e(label)+' — '+summary+'</p>\n<p>'+ ' · '.join(links)+'</p>\n<p>'+e(science)+'</p>\n<p>'+e(license_label+license_value)+'</p>'

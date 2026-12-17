@@ -23,6 +23,9 @@ def stamp(v,label):
     except (ValueError,TypeError,AttributeError):raise ValueError("scientific gate: invalid timestamp "+label)
 def finite(v):return type(v) in (int,float) and math.isfinite(v)
 def validate_science(m,bundle):
+    if m.get('scientific_contract')=='tavana-retrospective/v1':
+        from retrospective_gate import validate_retrospective
+        return validate_retrospective(m,bundle)
     bundle=Path(bundle)
     check(m.get("scientific_contract")==SCHEMA,"scientific gate: contract required")
     declared={a["path"]:a["sha256"] for a in m["artifacts"]}

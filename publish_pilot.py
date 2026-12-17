@@ -39,6 +39,7 @@ def main():
     if existing: raise ValueError("release already exists; verify separately, no overwrite")
     print(json.dumps({"status":"READY","tag":tag,"sha256":digest,"target":a.target,"apply":a.apply}))
     if not a.apply:return
+    raise SystemExit('Legacy public write path retired; submit through scientific-gated release_pipeline.py')
     note="Exploratory pilot ("+m["evidence"]+"), not peer-reviewed or independently replicated. Exact previously public evidence bundle. Original source: "+m["url"]+"\n\nNo additional reuse license is granted. See reports, manifest and checksums.\n\nمطالعه مقدماتی؛ بدون داوری همتا و تکرار مستقل. مجوز بازاستفاده اضافی اعطا نشده است."
     with tempfile.TemporaryDirectory() as d:
         notes=Path(d)/"notes.md";notes.write_text(note,encoding="utf-8")

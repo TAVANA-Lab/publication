@@ -4,6 +4,7 @@ import argparse,json,os,shutil,subprocess,tempfile
 from pathlib import Path
 from release_pipeline import PRIVATE,private_repo,build,dump,check
 from sync_private_queue import BRANCH,MAX_FILE,MAX_BUNDLE,file_manifest
+from scientific_gate import validate_science
 
 def git(*args):
     p=subprocess.run(["git",*map(str,args)],capture_output=True,timeout=180)
@@ -39,6 +40,7 @@ def main():
         check(total<=MAX_BUNDLE and all(f.stat().st_size<=MAX_FILE for f in snapshot.rglob("*") if f.is_file()),"Git queue size exceeded; use trusted external artifact staging")
         dest=temp/"validation";dest.mkdir()
         m,spec,bundle,card,identity,h=build(snapshot,dest)
+        validate_science(m,bundle)
         name=m["id"]+"-v"+m["version"]
         print(dump({"status":"READY_TO_SUBMIT","candidate":name,"approval_sha256":h,"project_commit":commit}))
         if not a.apply:return

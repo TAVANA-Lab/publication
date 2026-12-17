@@ -3,6 +3,7 @@
 import argparse, base64, hashlib, json, os, re, subprocess, tempfile, zipfile
 from pathlib import Path
 from prepare_release import prepare, sha, check, SECRET
+from scientific_gate import validate_science
 from stage_hf import inspect_bundle
 from sync_catalog import gh, gh_read, validate, github_sync, hf_sync
 from huggingface_hub import HfApi, CommitOperationAdd, hf_hub_download, get_token
@@ -139,6 +140,8 @@ def hf_stage(spec,bundle,card,expected):
 def github_docs(m,bundle,card,rev):
     base=m["id"]+"/v"+m["version"]+"/"
     docs={p:(bundle/p).read_bytes().decode("utf-8") for p in ("manifest.json","CITATION.cff","SHA256SUMS",*[p["path"] for p in m["artifacts"] if p["path"].endswith(".md")])}
+    if m.get("scientific_contract"):
+        docs["reproducibility.json"]=(bundle/"reproducibility.json").read_bytes().decode("utf-8")
     docs["README.md"]=str(card)
     docs["HF-REVISION.txt"]=m["url"]+"/tree/"+rev+"\n"
     head=gh("repos/"+PUBLIC+"/git/ref/heads/main")["object"]["sha"]
@@ -214,6 +217,7 @@ def register(m,rev,ghurl,target,ziphash):
     raw,blob=gh_read(PUBLIC,"releases.json")
     registry=validate(raw)
     r={k:m[k] for k in ("id","version","status","evidence","title_en","title_fa","summary_en","summary_fa","license_status","url")}
+    r["scientific_contract"]=m["scientific_contract"]
     r.update(revision=rev,report_en=m["url"]+"/blob/"+rev+"/report-en.md",report_fa=m["url"]+"/blob/"+rev+"/report-fa.md",github="https://github.com/"+PUBLIC+"/tree/"+target+"/"+m["id"]+"/v"+m["version"],github_release=ghurl,bundle_sha256=ziphash,bundle_scope="documentation",doi=None)
     existing=[x for x in registry["releases"] if (x["id"],x["version"])==(m["id"],m["version"])]
     if existing:check(existing==[r],"registry release conflict")
@@ -234,6 +238,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         root=Path(d);m,spec,bundle,card,identity,h=build(a.candidate,root)
         print(dump({"status":"READY_FOR_REVIEW","id":m["id"],"version":m["version"],"approval_sha256":h,"files":len(identity["files"])}))
+        if a.enqueue or a.apply: validate_science(m,bundle)
         if a.enqueue: print(enqueue(m,spec,h,a.candidate,bundle));return
         if not a.apply:return
         check(a.issue is not None,"private approval issue required")

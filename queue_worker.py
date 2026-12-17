@@ -3,6 +3,7 @@
 import argparse,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 from release_pipeline import build,enqueue,verify_approval,dump,get_token
+from scientific_gate import validate_science
 
 def lock(file):
     if os.name=="nt":
@@ -43,6 +44,9 @@ def main():
                         r=json.loads(receipt.read_text(encoding="utf-8"))
                         if r.get("status")=="PUBLISHED_VERIFIED":continue
                     else:r={"id":m["id"],"version":m["version"],"approval_sha256":h,"status":"READY_FOR_REVIEW"}
+                    try:validate_science(m,bundle)
+                    except (ValueError,KeyError,TypeError,OSError) as exc:
+                        r["status"]="BLOCKED_SCIENTIFIC_GATE";r["scientific_error"]=str(exc);save(receipt,r);continue
                     if not (a.enqueue or a.publish_approved):
                         print(dump(r));continue
                     if not r.get("issue_url"):

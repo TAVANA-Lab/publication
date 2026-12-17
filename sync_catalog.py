@@ -52,9 +52,11 @@ def block(m, mode):
         if r.get("github_release"): links.append(a(r["github_release"],"بسته انتشار" if fa else "Release bundle"))
         statuses={"pilot":("Exploratory","مقدماتی"),"technical-report":("Technical report","گزارش فنی"),"validated":("Validated","اعتبارسنجی‌شده")}
         label=statuses[r["status"]][int(fa)]+" · "+r["evidence"]
+        science=("Scientific reporting structure checked; independent reproduction not established." if r.get("scientific_contract")=="tavana-reproducibility/v1" else "Legacy technical note; experimental reproducibility not established.")
+        if fa:science=("ساختار گزارش علمی بررسی شده؛ بازتولید مستقل احراز نشده است." if r.get("scientific_contract")=="tavana-reproducibility/v1" else "یادداشت فنی پیشین؛ بازتولیدپذیری آزمایش احراز نشده است.")
         license_label="مجوز بازاستفاده: " if fa else "Reuse license: "
         license_value=("اعطا نشده" if fa else "not granted") if r["license_status"]=="not-granted" else r["license_status"]
-        return '<h3>'+title+'</h3>\n<p>'+e(label)+' — '+summary+'</p>\n<p>'+ ' · '.join(links)+'</p>\n<p>'+e(license_label+license_value)+'</p>'
+        return '<h3>'+title+'</h3>\n<p>'+e(label)+' — '+summary+'</p>\n<p>'+ ' · '.join(links)+'</p>\n<p>'+e(science)+'</p>\n<p>'+e(license_label+license_value)+'</p>'
     en="\n".join(entry(r) for r in m["releases"])
     fa="\n".join(entry(r,True) for r in m["releases"])
     if mode=="html":

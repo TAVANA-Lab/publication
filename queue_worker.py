@@ -2,7 +2,7 @@
 """Private queue runner. Dry-run unless --enqueue or --publish-approved is supplied."""
 import argparse,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
-from release_pipeline import build,enqueue,verify_approval,dump,get_token
+from release_pipeline import build,enqueue,verify_approval,dump,get_token,ensure_reaction_request
 from scientific_gate import validate_science
 from publication_privacy import validate_public_privacy
 
@@ -58,7 +58,8 @@ def main():
                     issue=int(r["issue_url"].rstrip("/").split("/")[-1])
                     try:approval=verify_approval(m,h,issue)
                     except ValueError:
-                        r["status"]="AWAITING_OWNER_APPROVAL";save(receipt,r);continue
+                        r["status"]="AWAITING_OWNER_APPROVAL";save(receipt,r)
+                        r["approval_request_url"]=ensure_reaction_request(m,h,issue);save(receipt,r);continue
                     r["status"]="OWNER_APPROVED";r["approval"]=approval;save(receipt,r)
                     if not a.publish_approved:continue
                     if not get_token():

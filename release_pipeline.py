@@ -79,16 +79,68 @@ def private_repo():
     check(repo["private"] is True and repo["owner"]["type"]=="User","approval queue must be a private user-owned repository")
     return repo["owner"]
 
-def verify_approval(m,h,issue):
-    owner=private_repo()
+def _owner(obj,owner):
+    u=obj.get("user") or {}
+    return u.get("id")==owner["id"] and u.get("login")==owner["login"]
+
+def _comments(issue):
+    pages=json.loads(ghcli("api",f"repos/{PRIVATE}/issues/{issue}/comments?per_page=100","--paginate","--slurp"))
+    return [c for page in pages for c in page]
+
+def reaction_request_body(m,h):
+    return ("## Owner decision request / درخواست تصمیم مالک\n\n"
+            "This is a request, NOT an approval. Review the exact release below. "
+            "Only the owner may approve by adding a thumbs-up (+1) reaction to this specific comment. "
+            "Remove that reaction to withdraw it before publication, or add thumbs-down (-1) to block. "
+            "An explicit APPROVE/REVOKE text decision takes precedence.\n\n"
+            "این کامنت درخواست تأیید است، نه مجوز انتشار. پس از بررسی بسته، مالک می‌تواند "
+            "روی همین کامنت واکنش 👍 ثبت کند. حذف واکنش پیش از انتشار، تأیید را پس می‌گیرد؛ "
+            "واکنش 👎 مانع انتشار است. تصمیم متنی صریح اولویت دارد.\n\n"
+            f"Package identity: `{approval_line(m,h)}`")
+
+def _request_matches(comments,m,h,owner):
+    body=reaction_request_body(m,h)
+    return [c for c in comments if c.get("body")==body and _owner(c,owner) and c.get("author_association")=="OWNER" and c.get("created_at")==c.get("updated_at") and c.get("created_at")]
+
+def _check_issue(m,h,issue):
     i=gh(f"repos/{PRIVATE}/issues/{issue}")
     check(i["state"]=="open" and not i.get("pull_request"),"queue issue not open")
     check(approval_line(m,h) in i.get("body","").splitlines(),"queue identity mismatch")
-    pages=json.loads(ghcli("api",f"repos/{PRIVATE}/issues/{issue}/comments?per_page=100","--paginate","--slurp"))
-    valid=[c for page in pages for c in page if c["user"]["login"]==owner["login"] and c["user"]["id"]==owner["id"] and c.get("author_association")=="OWNER" and c.get("created_at")==c.get("updated_at")]
+
+def ensure_reaction_request(m,h,issue):
+    # This function creates a request only; never records an approval/reaction.
+    owner=private_repo();_check_issue(m,h,issue)
+    comments=_comments(issue)
+    # A prior explicit text decision must be resolved through the text path.
+    if any(_owner(c,owner) and c.get("author_association")=="OWNER" and c.get("created_at")==c.get("updated_at") and c.get("body","").strip() in (approval_line(m,h),approval_line(m,h,"REVOKE")) for c in comments):return None
+    matches=_request_matches(comments,m,h,owner)
+    check(len(matches)<=1,"duplicate approval requests")
+    if matches:return matches[0]["html_url"]
+    check(not any(c.get("body","").startswith("## Owner decision request /") for c in comments),"existing request changed; review required")
+    c=gh(f"repos/{PRIVATE}/issues/{issue}/comments","--method","POST","--input","-",payload={"body":reaction_request_body(m,h)})
+    check(_owner(c,owner) and c.get("body")==reaction_request_body(m,h) and c.get("created_at")==c.get("updated_at"),"request write verification failed")
+    return c["html_url"]
+
+def verify_approval(m,h,issue,*,details=False):
+    owner=private_repo();_check_issue(m,h,issue)
+    comments=_comments(issue)
+    valid=[c for c in comments if _owner(c,owner) and c.get("author_association")=="OWNER" and c.get("created_at")==c.get("updated_at")]
     decisions=[c for c in sorted(valid,key=lambda c:c["id"]) if c["body"].strip() in (approval_line(m,h),approval_line(m,h,"REVOKE"))]
-    check(bool(decisions) and decisions[-1]["body"].strip()==approval_line(m,h),"owner approval absent or revoked")
-    return decisions[-1]["html_url"]
+    if decisions:
+        c=decisions[-1]
+        check(c["body"].strip()==approval_line(m,h),"owner approval revoked")
+        result={"url":c["html_url"],"method":"owner_comment","comment_id":c["id"],"created_at":c["created_at"],"owner_id":owner["id"]}
+    else:
+        matches=_request_matches(comments,m,h,owner)
+        check(len(matches)==1,"owner approval absent or request ambiguous")
+        c=matches[0]
+        pages=json.loads(ghcli("api",f"repos/{PRIVATE}/issues/comments/{c['id']}/reactions?per_page=100","--paginate","--slurp"))
+        reactions=[r for page in pages for r in page if _owner(r,owner) and r.get("created_at","")>=c["created_at"]]
+        plus=[r for r in reactions if r.get("content")=="+1"]
+        check(len(plus)==1 and not any(r.get("content")=="-1" for r in reactions),"owner reaction absent or blocked")
+        r=plus[0]
+        result={"url":c["html_url"],"method":"owner_reaction","comment_id":c["id"],"reaction_id":r["id"],"created_at":r["created_at"],"owner_id":owner["id"]}
+    return result if details else result["url"]
 
 def enqueue(m,spec,h,candidate=None,bundle=None):
     private_repo()
@@ -248,7 +300,8 @@ def main():
         if not a.apply:return
         check(a.issue is not None,"private approval issue required")
         def gate():return verify_approval(m,h,a.issue)
-        approval=gate()
+        approval_evidence=verify_approval(m,h,a.issue,details=True)
+        approval=approval_evidence["url"]
         check(bool(get_token()),"HF authentication required; configure scoped service token")
         public_preflight(m,spec)
         card.validate()
@@ -265,7 +318,7 @@ def main():
         ghurl,target,z=github_release(m,docs,commit,root,gate)
         gate()
         register(m,rev,ghurl,target,z)
-        print(dump({"status":"PUBLISHED_VERIFIED","approval":approval,"approval_sha256":h,"hf_revision":rev,"github_revision":target,"github_release":ghurl,"documentation_zip_sha256":z}))
+        print(dump({"status":"PUBLISHED_VERIFIED","approval":approval,"approval_evidence":approval_evidence,"approval_sha256":h,"hf_revision":rev,"github_revision":target,"github_release":ghurl,"documentation_zip_sha256":z}))
 if __name__=="__main__":
     try:main()
     except (ValueError,RuntimeError,OSError,KeyError) as e:

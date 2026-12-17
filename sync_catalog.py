@@ -5,6 +5,7 @@ No research artifacts are modified. Default is dry-run.
 """
 import argparse, base64, hashlib, html, json, re, subprocess, sys
 from urllib.parse import urlparse
+from html.parser import HTMLParser
 
 ORG = "TAVANA-Lab"
 BEGIN = "<!-- TAVANA:RELEASES:BEGIN -->"
@@ -60,7 +61,40 @@ def block(m, mode):
         return '<section id="research"><h2>Research releases</h2>\n'+en+'\n<div lang="fa" dir="rtl"><h2>انتشارهای پژوهشی</h2>\n'+fa+'\n</div></section>'
     return '<h2>Research releases</h2>\n'+en+'\n<div dir="rtl" lang="fa"><h2>انتشارهای پژوهشی</h2>\n'+fa+'\n</div>'
 
-def render(m, source, mode):
+def external_links(source):
+    # HF static Spaces run in sandboxed iframes. Top-level navigation is
+    # blocked, but user-activated popups are supported. Keep local anchors local.
+    class Anchors(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=False)
+            self.edits=[]
+            self.offsets=[0]
+            for line in source.splitlines(keepends=True):
+                self.offsets.append(self.offsets[-1]+len(line))
+        def handle_starttag(self, tag, attrs):
+            if tag!="a":return
+            d=dict(attrs)
+            href=d.get("href") or ""
+            if urlparse(href).scheme.lower() not in ("http","https") and not href.startswith("//"):return
+            rel=(d.get("rel") or "").split()
+            if d.get("target")=="_blank" and {"noopener","noreferrer"}<=set(rel):return
+            rel=[v for v in rel if v.lower()!="opener"]
+            for v in ("noopener","noreferrer"):
+                if v not in rel:rel.append(v)
+            kept=[(k,v) for k,v in attrs if k not in ("target","rel")]
+            kept.extend([("target","_blank"),("rel"," ".join(rel))])
+            new="<a"+"".join(" "+k if v is None else " "+k+'="'+html.escape(v,quote=True)+'"' for k,v in kept)+">"
+            line,col=self.getpos();start=self.offsets[line-1]+col
+            self.edits.append((start,start+len(self.get_starttag_text()),new))
+    parser=Anchors();parser.feed(source);parser.close()
+    for start,end,new in reversed(parser.edits):source=source[:start]+new+source[end:]
+    return source
+
+def render(m,source,mode):
+    result=_render(m,source,mode)
+    return external_links(result) if mode=="html" else result
+
+def _render(m, source, mode):
     managed=BEGIN+"\n"+block(m,mode)+"\n"+END
     if BEGIN in source or END in source:
         require(source.count(BEGIN)==source.count(END)==1 and source.index(BEGIN)<source.index(END),"invalid markers")
@@ -83,7 +117,7 @@ def render(m, source, mode):
         source=re.sub(r'\n\[TR-001 v0\.1 — GitHub mirror[^\n]*\n?','\n',source)
     else:
         raise ValueError("unknown mode")
-    require(render(m,source,mode)==source,"non-idempotent rendering")
+    require(_render(m,source,mode)==source,"non-idempotent rendering")
     return source
 
 def gh(*args, payload=None):

@@ -23,6 +23,9 @@ def stamp(v,label):
     except (ValueError,TypeError,AttributeError):raise ValueError("scientific gate: invalid timestamp "+label)
 def finite(v):return type(v) in (int,float) and math.isfinite(v)
 def validate_science(m,bundle):
+    if m.get('scientific_contract')=='tavana-tokenizer-retrospective/v1':
+        from tokenizer_gate import validate_tokenizer
+        return validate_tokenizer(m,bundle)
     if m.get('scientific_contract')=='tavana-workflow-retrospective/v1':
         from workflow_gate import validate_workflow
         return validate_workflow(m,bundle)

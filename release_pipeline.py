@@ -4,6 +4,7 @@ import argparse, base64, hashlib, json, os, re, subprocess, tempfile, zipfile
 from pathlib import Path
 from prepare_release import prepare, sha, check, SECRET
 from scientific_gate import validate_science
+from publication_privacy import validate_public_privacy
 from stage_hf import inspect_bundle
 from sync_catalog import gh, gh_read, validate, github_sync, hf_sync
 from huggingface_hub import HfApi, CommitOperationAdd, hf_hub_download, get_token
@@ -238,7 +239,9 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         root=Path(d);m,spec,bundle,card,identity,h=build(a.candidate,root)
         print(dump({"status":"READY_FOR_REVIEW","id":m["id"],"version":m["version"],"approval_sha256":h,"files":len(identity["files"])}))
-        if a.enqueue or a.apply: validate_science(m,bundle)
+        if a.enqueue or a.apply:
+            validate_science(m,bundle)
+            validate_public_privacy(bundle,spec,card)
         if a.enqueue: print(enqueue(m,spec,h,a.candidate,bundle));return
         if not a.apply:return
         check(a.issue is not None,"private approval issue required")

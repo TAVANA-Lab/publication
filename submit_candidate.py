@@ -5,6 +5,7 @@ from pathlib import Path
 from release_pipeline import PRIVATE,private_repo,build,dump,check
 from sync_private_queue import BRANCH,MAX_FILE,MAX_BUNDLE,file_manifest
 from scientific_gate import validate_science
+from publication_privacy import validate_public_privacy
 
 def git(*args):
     p=subprocess.run(["git",*map(str,args)],capture_output=True,timeout=180)
@@ -41,6 +42,7 @@ def main():
         dest=temp/"validation";dest.mkdir()
         m,spec,bundle,card,identity,h=build(snapshot,dest)
         validate_science(m,bundle)
+        validate_public_privacy(bundle,spec,card)
         name=m["id"]+"-v"+m["version"]
         print(dump({"status":"READY_TO_SUBMIT","candidate":name,"approval_sha256":h,"project_commit":commit}))
         if not a.apply:return

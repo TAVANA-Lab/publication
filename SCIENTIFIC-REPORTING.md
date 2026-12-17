@@ -15,3 +15,6 @@ The validator checks required fields, file digests, consistency of structured en
 - https://neurips.cc/public/guides/PaperChecklist
 - https://github.com/mlcommons/inference_policies/blob/master/inference_rules.adoc
 - https://sigsim.acm.org/conf/pads/2024/blog/artifact-evaluation/
+
+## Host identity privacy / محرمانگی هویت میزبان
+Public experimental reports must use stable pseudonymous compute profiles; actual host aliases and internal paths, addresses and identity mappings remain in private research records. Preserve scientific hardware specifications and software settings. The mandatory public privacy gate checks UTF-8 artifact contents, filenames, card and manifest against a deployment-private alias policy. Missing policy or opaque artifacts fail closed. The gate is not proof of anonymity; manual review for internal paths, infrastructure metadata and indirect identifiers is required. Existing pinned releases are not silently rewritten.

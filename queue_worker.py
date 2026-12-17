@@ -4,6 +4,7 @@ import argparse,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 from release_pipeline import build,enqueue,verify_approval,dump,get_token
 from scientific_gate import validate_science
+from publication_privacy import validate_public_privacy
 
 def lock(file):
     if os.name=="nt":
@@ -47,6 +48,9 @@ def main():
                     try:validate_science(m,bundle)
                     except (ValueError,KeyError,TypeError,OSError) as exc:
                         r["status"]="BLOCKED_SCIENTIFIC_GATE";r["scientific_error"]=str(exc);save(receipt,r);continue
+                    try:validate_public_privacy(bundle,spec,card)
+                    except (ValueError,KeyError,TypeError,OSError) as exc:
+                        r['status']='BLOCKED_PUBLIC_PRIVACY';r['privacy_error']=str(exc);save(receipt,r);continue
                     if not (a.enqueue or a.publish_approved):
                         print(dump(r));continue
                     if not r.get("issue_url"):

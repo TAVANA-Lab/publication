@@ -27,6 +27,7 @@ def validate(raw):
         seen.add(key)
         require(r["status"] in ("pilot","technical-report","validated") and r["evidence"] in ("E0","E1","E2","E3"), "invalid status")
         require(r["status"] != "validated" or r["evidence"] == "E3", "validated status requires E3")
+        if r.get("scientific_contract")=="tavana-workflow-retrospective/v1":require(r["status"]=="technical-report" and r["evidence"]=="E1","workflow report requires E1 technical-report")
         if r.get("scientific_contract")=="tavana-retrospective/v1":require(r["status"]=="technical-report" and r["evidence"] in ("E1","E2"),"retrospective report cannot be validated/E3")
         for k in ("title_en","title_fa","summary_en","summary_fa","license_status"):
             require(isinstance(r[k],str) and r[k].strip(), "missing "+k)
@@ -57,6 +58,8 @@ def block(m, mode):
         if fa:science=("ساختار گزارش علمی بررسی شده؛ بازتولید مستقل احراز نشده است." if r.get("scientific_contract")=="tavana-reproducibility/v1" else "یادداشت فنی پیشین؛ بازتولیدپذیری آزمایش احراز نشده است.")
         if r.get("scientific_contract")=="tavana-retrospective/v1":
             science="Retrospective evidence report; independent reproduction not established." if not fa else "\u06af\u0632\u0627\u0631\u0634 \u06af\u0630\u0634\u062a\u0647\u200c\u0646\u06af\u0631 \u0634\u0648\u0627\u0647\u062f\u061b \u0628\u0627\u0632\u062a\u0648\u0644\u06cc\u062f \u0645\u0633\u062a\u0642\u0644 \u0627\u062d\u0631\u0627\u0632 \u0646\u0634\u062f\u0647 \u0627\u0633\u062a."
+        if r.get("scientific_contract")=="tavana-workflow-retrospective/v1":
+            science="Historical synthetic workflow evidence; model quality and independent reproduction not established." if not fa else "\u0634\u0648\u0627\u0647\u062f \u062a\u0627\u0631\u06cc\u062e\u06cc \u06af\u0631\u062f\u0634 \u06a9\u0627\u0631 \u0645\u0635\u0646\u0648\u0639\u06cc\u061b \u06a9\u06cc\u0641\u06cc\u062a \u0645\u062f\u0644 \u0648 \u0628\u0627\u0632\u062a\u0648\u0644\u06cc\u062f \u0645\u0633\u062a\u0642\u0644 \u0627\u062d\u0631\u0627\u0632 \u0646\u0634\u062f\u0647 \u0627\u0633\u062a."
         license_label="مجوز بازاستفاده: " if fa else "Reuse license: "
         license_value=("اعطا نشده" if fa else "not granted") if r["license_status"]=="not-granted" else r["license_status"]
         return '<h3>'+title+'</h3>\n<p>'+e(label)+' — '+summary+'</p>\n<p>'+ ' · '.join(links)+'</p>\n<p>'+e(science)+'</p>\n<p>'+e(license_label+license_value)+'</p>'

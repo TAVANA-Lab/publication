@@ -70,7 +70,7 @@ def build(candidate, root):
     return m,spec,bundle,card,identity,digest(dump(identity).encode("utf-8"))
 
 def approval_line(m,h,verb="APPROVE"):
-    suffix=" contract:tavana-retrospective/v1" if m.get("scientific_contract")=="tavana-retrospective/v1" else ""
+    suffix=" contract:"+m["scientific_contract"] if m.get("scientific_contract") in ("tavana-retrospective/v1","tavana-workflow-retrospective/v1") else ""
     return f"{verb} TAVANA-PUB-001 {m['id']} v{m['version']} sha256:{h}"+suffix
 
 def private_repo():
@@ -195,7 +195,7 @@ def github_docs(m,bundle,card,rev):
     base=m["id"]+"/v"+m["version"]+"/"
     docs={p:(bundle/p).read_bytes().decode("utf-8") for p in ("manifest.json","CITATION.cff","SHA256SUMS",*[p["path"] for p in m["artifacts"] if p["path"].endswith(".md")])}
     if m.get("scientific_contract"):
-        contract_file="retrospective.json" if m["scientific_contract"]=="tavana-retrospective/v1" else "reproducibility.json"
+        contract_file={"tavana-retrospective/v1":"retrospective.json","tavana-workflow-retrospective/v1":"workflow.json"}.get(m["scientific_contract"],"reproducibility.json")
         docs[contract_file]=(bundle/contract_file).read_bytes().decode("utf-8")
     docs["README.md"]=str(card)
     docs["HF-REVISION.txt"]=m["url"]+"/tree/"+rev+"\n"
